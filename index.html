@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS OS v2.0 - Vanilla Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;700&display=swap');
+
+        :root {
+            --cyan-glow: rgba(34, 211, 238, 0.4);
+            --purple-glow: rgba(168, 85, 247, 0.4);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Background Grid */
+        .bg-grid {
+            background-image: 
+                linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        /* Animations */
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .scanline {
+            width: 100%;
+            height: 2px;
+            background: rgba(34, 211, 238, 0.1);
+            position: absolute;
+            z-index: 10;
+            top: 0;
+            animation: scan 8s linear infinite;
+        }
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.2); border-radius: 10px; }
+
+        .active-nav {
+            color: #22d3ee !important;
+            background: rgba(34, 211, 238, 0.1);
+            box-shadow: 0 0 15px rgba(34, 211, 238, 0.1);
+        }
+
+        .node-completed {
+            background: rgba(34, 197, 94, 0.2);
+            border-color: rgba(34, 197, 94, 0.5);
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.3);
+        }
+
+        .node-unlocked {
+            background: rgba(34, 211, 238, 0.2);
+            border-color: rgba(34, 211, 238, 0.5);
+            box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col md:flex-row">
+    <!-- Ambient Effects -->
+    <div class="fixed inset-0 pointer-events-none z-0">
+        <div class="absolute inset-0 bg-grid"></div>
+        <div class="scanline"></div>
+    </div>
+
+    <!-- Mobile Header -->
+    <header class="md:hidden z-50 bg-black/80 backdrop-blur p-4 border-b border-cyan-900 flex justify-between items-center">
+        <h1 class="mono font-black text-white tracking-widest">NEXUS<span class="text-cyan-400">OS</span></h1>
+        <div class="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_5px_#22c55e]"></div>
+    </header>
+
+    <!-- Sidebar Navigation -->
+    <nav class="z-40 bg-black/60 border-cyan-900/50 backdrop-blur-xl md:w-20 md:h-screen md:border-r fixed bottom-0 w-full h-16 md:static border-t md:border-t-0 flex flex-row md:flex-col justify-around items-center py-4">
+        <button onclick="switchView('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center gap-1 p-2 rounded-xl transition-all active-nav text-slate-500">
+            <i class="fas fa-terminal text-lg"></i>
+            <span class="text-[9px] mono font-bold">CORE</span>
+        </button>
+        <button onclick="switchView('chat')" id="nav-chat" class="nav-btn flex flex-col items-center gap-1 p-2 rounded-xl transition-all text-slate-500">
+            <i class="fas fa-comment-nodes text-lg"></i>
+            <span class="text-[9px] mono font-bold">LINK</span>
+        </button>
+        <button onclick="switchView('timer')" id="nav-timer" class="nav-btn flex flex-col items-center gap-1 p-2 rounded-xl transition-all text-slate-500">
+            <i class="fas fa-bolt text-lg"></i>
+            <span class="text-[9px] mono font-bold">SYNC</span>
+        </button>
+        <button onclick="switchView('map')" id="nav-map" class="nav-btn flex flex-col items-center gap-1 p-2 rounded-xl transition-all text-slate-500">
+            <i class="fas fa-map-location-dot text-lg"></i>
+            <span class="text-[9px] mono font-bold">SCAN</span>
+        </button>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 relative z-10 flex flex-col h-screen overflow-hidden p-4 md:p-8">
+        <!-- Desktop Header -->
+        <header class="hidden md:flex justify-between items-center mb-6 border-b border-cyan-500/10 pb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded bg-cyan-500/10 flex items-center justify-center border border-cyan-500/30">
+                    <i class="fas fa-microchip text-cyan-400"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl mono font-black text-white tracking-widest uppercase">NEXUS<span class="text-cyan-400">OS</span></h1>
+                    <span class="text-[10px] text-slate-500 mono">KERNEL_STATUS: <span class="text-green-500">STABLE</span></span>
+                </div>
+            </div>
+            <div class="text-right mono">
+                <div class="text-xs text-cyan-400/50 uppercase tracking-tighter">Neural Clock</div>
+                <div id="clock" class="text-xl font-bold text-white tabular-nums">00:00</div>
+            </div>
+        </header>
+
+        <!-- Container -->
+        <div class="flex-1 bg-black/40 border border-white/5 rounded-2xl backdrop-blur-md relative overflow-hidden shadow-2xl">
+            <div id="content-area" class="absolute inset-0 p-6 overflow-y-auto custom-scroll">
+                <!-- Content will be injected here -->
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- DATA & STATE ---
+        let currentView = 'dashboard';
+        let unlockedNodes = [1];
+        let completedNodes = [];
+        let timerSeconds = 25 * 60;
+        let timerInterval = null;
+        let timerMode = 'focus';
+        let chatMessages = [
+            { sender: 'NEXUS', text: 'Sistem Vanilla online. Menunggu input Kapten.', time: new Date().toLocaleTimeString() }
+        ];
+
+        // --- CORE ENGINE ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function switchView(view) {
+            currentView = view;
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active-nav'));
+            document.getElementById(`nav-${view}`).classList.add('active-nav');
+            render();
+        }
+
+        // --- RENDERER ---
+        function render() {
+            const container = document.getElementById('content-area');
+            container.innerHTML = '';
+            
+            const wrapper = document.createElement('div');
+            wrapper.className = 'fade-in h-full';
+
+            if (currentView === 'dashboard') {
+                wrapper.innerHTML = `
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div class="p-6 bg-gradient-to-br from-cyan-900/20 to-transparent border border-cyan-500/20 rounded-2xl relative overflow-hidden group">
+                                <i class="fas fa-terminal absolute top-4 right-4 text-6xl opacity-5 group-hover:opacity-20 transition-opacity"></i>
+                                <h3 class="text-cyan-400 mono text-sm mb-4 tracking-widest uppercase">Kernel Monitor</h3>
+                                <div class="space-y-3">
+                                    <div class="flex justify-between border-b border-white/5 pb-2">
+                                        <span class="text-xs text-slate-400">Sektor Diamankan</span>
+                                        <span class="text-lg font-bold text-white">${completedNodes.length} / 6</span>
+                                    </div>
+                                    <div class="flex justify-between border-b border-white/5 pb-2">
+                                        <span class="text-xs text-slate-400">Sinkronisasi Memori</span>
+                                        <span class="text-lg font-bold text-cyan-400">${Math.round((completedNodes.length/6)*100)}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-6 bg-gradient-to-br from-purple-900/20 to-transparent border border-purple-500/20 rounded-2xl">
+                                <h3 class="text-purple-400 mono text-sm mb-4 tracking-widest uppercase">Neural Timer</h3>
+                                <div class="flex items-center gap-4">
+                                    <div class="text-3xl mono font-bold text-white">${formatTime(timerSeconds)}</div>
+                                    <button onclick="switchView('timer')" class="px-4 py-2 bg-purple-500/20 border border-purple-500/50 text-purple-300 rounded-lg text-xs font-bold hover:bg-purple-500/40">SINKRONISASI</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-5 bg-slate-900/40 border border-slate-700 rounded-xl flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-satellite-dish text-cyan-400"></i>
+                                <span class="text-sm mono text-slate-300">Siap menjelajahi sektor baru?</span>
+                            </div>
+                            <button onclick="switchView('map')" class="text-cyan-400 text-xs font-bold hover:underline">MULAI SCAN</button>
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'chat') {
+                wrapper.className += ' flex flex-col h-full';
+                wrapper.innerHTML = `
+                    <div id="chat-box" class="flex-1 overflow-y-auto space-y-4 pr-2 custom-scroll">
+                        ${chatMessages.map(m => `
+                            <div class="flex ${m.sender === 'USER' ? 'justify-end' : 'justify-start'}">
+                                <div class="max-w-[80%] p-4 rounded-2xl mono text-sm ${m.sender === 'USER' ? 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-100' : 'bg-slate-800/50 border border-slate-700 text-slate-300'}">
+                                    <div class="text-[9px] opacity-40 mb-1 uppercase tracking-tighter">${m.sender} // ${m.time}</div>
+                                    ${m.text}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <form onsubmit="handleChat(event)" class="mt-4 flex gap-2">
+                        <input id="chat-input" type="text" class="flex-1 bg-black/50 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-cyan-500 transition-all mono text-white" placeholder="Input neural command...">
+                        <button type="submit" class="bg-cyan-600 hover:bg-cyan-500 text-white p-3 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.3)]">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </form>
+                `;
+                setTimeout(() => {
+                    const box = document.getElementById('chat-box');
+                    box.scrollTop = box.scrollHeight;
+                }, 100);
+            } else if (currentView === 'timer') {
+                wrapper.className += ' flex flex-col items-center justify-center space-y-8';
+                wrapper.innerHTML = `
+                    <div class="relative group">
+                        <div class="absolute inset-0 bg-purple-500/20 blur-3xl rounded-full scale-150"></div>
+                        <div class="relative w-64 h-64 rounded-full border-4 border-purple-500/20 flex flex-col items-center justify-center bg-black/40 backdrop-blur-xl shadow-2xl">
+                            <div class="text-xs text-purple-400 mono mb-2 uppercase tracking-widest">${timerMode}</div>
+                            <div class="text-6xl mono font-black text-white tracking-tighter">${formatTime(timerSeconds)}</div>
+                        </div>
+                    </div>
+                    <div class="flex gap-4">
+                        <button onclick="toggleTimer()" class="px-8 py-3 rounded-full mono font-bold text-sm flex items-center gap-2 shadow-lg transition-all ${timerInterval ? 'bg-red-500/20 text-red-400 border border-red-500/40' : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'}">
+                            <i class="fas ${timerInterval ? 'fa-pause' : 'fa-play'}"></i> ${timerInterval ? 'HALT' : 'START'}
+                        </button>
+                        <button onclick="resetTimer()" class="p-3 bg-slate-800 text-slate-400 rounded-full border border-slate-700 hover:text-white transition-all">
+                            <i class="fas fa-rotate-left"></i>
+                        </button>
+                    </div>
+                `;
+            } else if (currentView === 'map') {
+                wrapper.innerHTML = `
+                    <div class="h-full flex flex-col">
+                        <div class="flex-1 relative border border-cyan-500/10 rounded-2xl overflow-hidden bg-slate-950/50">
+                            <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_#0891b220_0%,_transparent_70%)]"></div>
+                            ${[1, 2, 3, 4, 5, 6].map(node => {
+                                const isUnlocked = unlockedNodes.includes(node);
+                                const isDone = completedNodes.includes(node);
+                                const positions = [
+                                    { t: 20, l: 25 }, { t: 35, l: 75 },
+                                    { t: 55, l: 45 }, { t: 75, l: 25 },
+                                    { t: 45, l: 80 }, { t: 15, l: 55 }
+                                ];
+                                const pos = positions[node-1];
+                                return `
+                                    <button 
+                                        onclick="${isUnlocked ? `startNode(${node})` : ''}"
+                                        style="top: ${pos.t}%; left: ${pos.l}%;"
+                                        class="absolute -translate-x-1/2 -translate-y-1/2 p-4 rounded-xl border-2 transition-all duration-500 z-10 ${isDone ? 'node-completed' : isUnlocked ? 'node-unlocked' : 'bg-slate-900 border-slate-800 opacity-30 cursor-not-allowed'}"
+                                    >
+                                        <i class="fas ${isDone ? 'fa-circle-check text-green-400' : isUnlocked ? 'fa-unlock text-cyan-400' : 'fa-lock text-slate-600'} text-xl"></i>
+                                        <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] mono text-cyan-200 font-bold whitespace-nowrap">SECTOR_${node}</span>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'game') {
+                wrapper.className += ' flex flex-col items-center justify-center';
+                wrapper.innerHTML = `
+                    <div class="mb-6 flex justify-between w-full max-w-xs mono text-cyan-400 text-[10px] font-bold">
+                        <button onclick="switchView('map')"><i class="fas fa-chevron-left"></i> KEMBALI</button>
+                        <span>SINKRONISASI NEURAL</span>
+                    </div>
+                    <div id="game-grid" class="grid grid-cols-4 gap-3">
+                        <!-- Cards injected by game logic -->
+                    </div>
+                `;
+                initGame();
+            }
+
+            container.appendChild(wrapper);
+        }
+
+        // --- MODULE LOGIC ---
+        function formatTime(s) {
+            const m = Math.floor(s / 60);
+            const sec = s % 60;
+            return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+        }
+
+        function handleChat(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            chatMessages.push({ sender: 'USER', text, time: new Date().toLocaleTimeString() });
+            input.value = '';
+            
+            setTimeout(() => {
+                chatMessages.push({ sender: 'NEXUS', text: 'Perintah diterima. Mengeksekusi protokol respons...', time: new Date().toLocaleTimeString() });
+                render();
+            }, 800);
+            render();
+        }
+
+        function toggleTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            } else {
+                timerInterval = setInterval(() => {
+                    if (timerSeconds > 0) {
+                        timerSeconds--;
+                        render();
+                    } else {
+                        clearInterval(timerInterval);
+                        timerInterval = null;
+                        alert("Sesi Fokus Selesai!");
+                        render();
+                    }
+                }, 1000);
+            }
+            render();
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = 25 * 60;
+            render();
+        }
+
+        // --- GAME ENGINE (Neural Sync) ---
+        let activeNodeNum = 0;
+        let gameCards = [];
+        let flippedIndices = [];
+        let matchedIndices = [];
+
+        function startNode(node) {
+            activeNodeNum = node;
+            switchView('game');
+        }
+
+        function initGame() {
+            const icons = ['⚡', '☢️', '🧬', '🔭', '🛸', '🪐', '🤖', '👾'];
+            const pairs = Math.min(activeNodeNum + 2, 8);
+            const selectedIcons = icons.slice(0, pairs);
+            gameCards = [...selectedIcons, ...selectedIcons]
+                .sort(() => Math.random() - 0.5)
+                .map((icon, id) => ({ icon, id }));
+            
+            flippedIndices = [];
+            matchedIndices = [];
+            
+            const grid = document.getElementById('game-grid');
+            gameCards.forEach((card, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'w-16 h-16 md:w-20 md:h-20 bg-slate-800 border border-slate-700 rounded-xl flex items-center justify-center text-2xl transition-all hover:border-cyan-500/50';
+                btn.innerHTML = '<i class="fas fa-bolt text-slate-700 text-sm"></i>';
+                btn.onclick = () => handleFlip(index, btn);
+                grid.appendChild(btn);
+            });
+        }
+
+        function handleFlip(index, el) {
+            if (flippedIndices.length === 2 || matchedIndices.includes(index) || flippedIndices.includes(index)) return;
+
+            el.innerHTML = gameCards[index].icon;
+            el.classList.add('bg-cyan-500/20', 'border-cyan-400');
+            flippedIndices.push(index);
+
+            if (flippedIndices.length === 2) {
+                const [i1, i2] = flippedIndices;
+                if (gameCards[i1].icon === gameCards[i2].icon) {
+                    matchedIndices.push(i1, i2);
+                    flippedIndices = [];
+                    if (matchedIndices.length === gameCards.length) {
+                        setTimeout(() => {
+                            completedNodes.push(activeNodeNum);
+                            if (activeNodeNum < 6 && !unlockedNodes.includes(activeNodeNum + 1)) {
+                                unlockedNodes.push(activeNodeNum + 1);
+                            }
+                            switchView('map');
+                        }, 1000);
+                    }
+                } else {
+                    setTimeout(() => {
+                        const btns = document.getElementById('game-grid').children;
+                        btns[i1].innerHTML = '<i class="fas fa-bolt text-slate-700 text-sm"></i>';
+                        btns[i1].classList.remove('bg-cyan-500/20', 'border-cyan-400');
+                        btns[i2].innerHTML = '<i class="fas fa-bolt text-slate-700 text-sm"></i>';
+                        btns[i2].classList.remove('bg-cyan-500/20', 'border-cyan-400');
+                        flippedIndices = [];
+                    }, 1000);
+                }
+            }
+        }
+
+        // Initialize First Render
+        render();
+    </script>
+</body>
+</html>
