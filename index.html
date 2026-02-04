@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS OS v2.3 - Audio Enhanced</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;700&display=swap');
+
+        :root {
+            --cyan-glow: rgba(34, 211, 238, 0.4);
+            --purple-glow: rgba(168, 85, 247, 0.4);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        .bg-grid {
+            background-image: 
+                linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .scanline {
+            width: 100%; height: 2px;
+            background: rgba(34, 211, 238, 0.1);
+            position: absolute; z-index: 10; top: 0;
+            animation: scan 8s linear infinite;
+        }
+        @keyframes scan { 0% { top: 0; } 100% { top: 100%; } }
+
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.2); border-radius: 10px; }
+
+        .active-nav {
+            color: #22d3ee !important;
+            background: rgba(34, 211, 238, 0.1);
+            box-shadow: 0 0 15px rgba(34, 211, 238, 0.1);
+        }
+
+        .audio-pulse {
+            animation: audioPulse 1.5s ease-in-out infinite;
+        }
+        @keyframes audioPulse {
+            0%, 100% { opacity: 0.5; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.1); text-shadow: 0 0 10px #22d3ee; }
+        }
+
+        .node-completed {
+            background: rgba(34, 197, 94, 0.2);
+            border-color: rgba(34, 197, 94, 0.5);
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.3);
+        }
+
+        .node-unlocked {
+            background: rgba(34, 211, 238, 0.2);
+            border-color: rgba(34, 211, 238, 0.5);
+            box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+        }
+
+        .typing-indicator::after {
+            content: '...';
+            animation: typing 1.5s infinite;
+        }
+        @keyframes typing { 0% { content: '.'; } 33% { content: '..'; } 66% { content: '...'; } }
+
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="h-screen flex flex-col md:flex-row">
+    <div class="fixed inset-0 pointer-events-none z-0">
+        <div class="absolute inset-0 bg-grid"></div>
+        <div class="scanline"></div>
+    </div>
+
+    <!-- Mobile Header -->
+    <header class="md:hidden z-50 bg-black/80 backdrop-blur p-4 border-b border-cyan-900 flex justify-between items-center">
+        <h1 class="mono font-black text-white tracking-widest">NEXUS<span class="text-cyan-400">OS</span></h1>
+        <button onclick="toggleMusic()" id="music-toggle-mobile" class="text-slate-500 text-xl">
+            <i class="fas fa-compact-disc"></i>
+        </button>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="z-40 bg-black/60 border-cyan-900/50 backdrop-blur-xl md:w-20 md:h-screen md:border-r fixed bottom-0 w-full h-16 md:static border-t md:border-t-0 flex flex-row md:flex-col justify-around items-center py-4">
+        <button onclick="switchView('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center gap-1 p-2 rounded-xl transition-all active-nav text-slate-500">
+            <i class="fas fa-terminal text-lg"></i>
+            <span class="text-[9px] mono font-bold">CORE</span>
+        </button>
+        <button onclick="switchView('chat')" id="nav-chat" class="nav-btn flex flex-col items-center gap-1 p-2 rounded-xl transition-all text-slate-500">
+            <i class="fas fa-comment-nodes text-lg"></i>
+            <span class="text-[9px] mono font-bold">CHAT</span>
+        </button>
+        <button onclick="switchView('timer')" id="nav-timer" class="nav-btn flex flex-col items-center gap-1 p-2 rounded-xl transition-all text-slate-500">
+            <i class="fas fa-bolt text-lg"></i>
+            <span class="text-[9px] mono font-bold">SYNC</span>
+        </button>
+        <button onclick="switchView('map')" id="nav-map" class="nav-btn flex flex-col items-center gap-1 p-2 rounded-xl transition-all text-slate-500">
+            <i class="fas fa-map-location-dot text-lg"></i>
+            <span class="text-[9px] mono font-bold">SCAN</span>
+        </button>
+        
+        <!-- Audio Control Added (Bottom Left in Desktop) -->
+        <div class="hidden md:flex flex-col items-center mt-auto mb-4 border-t border-white/5 pt-4">
+            <button onclick="toggleMusic()" id="music-toggle-desktop" class="p-3 text-slate-500 hover:text-cyan-400 transition-all">
+                <i class="fas fa-compact-disc text-2xl"></i>
+            </button>
+            <span class="text-[8px] mono text-cyan-400/40 mt-1 uppercase tracking-widest">Audio</span>
+        </div>
+    </nav>
+
+    <main class="flex-1 relative z-10 flex flex-col h-screen overflow-hidden p-4 md:p-8">
+        <header class="hidden md:flex justify-between items-center mb-6 border-b border-cyan-500/10 pb-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded bg-cyan-500/10 flex items-center justify-center border border-cyan-500/30">
+                    <i class="fas fa-microchip text-cyan-400"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl mono font-black text-white tracking-widest uppercase">NEXUS<span class="text-cyan-400">OS</span></h1>
+                    <span class="text-[10px] text-slate-500 mono">KERNEL_STATUS: <span id="audio-indicator" class="text-green-500">STABLE</span></span>
+                </div>
+            </div>
+            <div class="text-right mono">
+                <div class="text-xs text-cyan-400/50 uppercase tracking-tighter">Neural Clock</div>
+                <div id="clock" class="text-xl font-bold text-white tabular-nums">00:00</div>
+            </div>
+        </header>
+
+        <div class="flex-1 bg-black/40 border border-white/5 rounded-2xl backdrop-blur-md relative overflow-hidden shadow-2xl">
+            <div id="content-area" class="absolute inset-0 p-6 overflow-y-auto custom-scroll"></div>
+        </div>
+    </main>
+
+    <script>
+        // --- AUDIO ENGINE (NEURAL SYNTHWAVE) ---
+        let audioCtx = null;
+        let isPlayingMusic = false;
+        let musicScheduleInterval = null;
+        let nextNoteTime = 0;
+        let currentStep = 0;
+
+        const tempo = 105; 
+        const secondsPerStep = 60 / tempo / 2;
+        const scale = [110.00, 130.81, 146.83, 164.81, 196.00]; 
+        const melody = [0, 2, 4, 3, 0, 1, 3, 2, 0, 4, 2, 1, 0, 3, 4, 2];
+
+        function initAudio() {
+            if (audioCtx) return;
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        function playSynth(freq, time, duration, type = 'triangle', vol = 0.15) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, time);
+            
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(1200, time);
+            filter.frequency.exponentialRampToValueAtTime(150, time + duration);
+
+            gain.gain.setValueAtTime(0, time);
+            gain.gain.linearRampToValueAtTime(vol, time + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(time);
+            osc.stop(time + duration);
+        }
+
+        function musicScheduler() {
+            while (nextNoteTime < audioCtx.currentTime + 0.1) {
+                // Bass
+                if (currentStep % 4 === 0) {
+                    playSynth(scale[0] / 2, nextNoteTime, 0.4, 'sawtooth', 0.08);
+                }
+                
+                // Melody
+                const noteFreq = scale[melody[currentStep % melody.length]];
+                playSynth(noteFreq, nextNoteTime, 0.25, 'triangle', 0.12);
+
+                // Atmosphere
+                if (currentStep % 8 === 0) {
+                    playSynth(scale[3], nextNoteTime, 1.2, 'sine', 0.05);
+                }
+
+                nextNoteTime += secondsPerStep;
+                currentStep++;
+            }
+        }
+
+        function toggleMusic() {
+            initAudio();
+            if (isPlayingMusic) {
+                clearInterval(musicScheduleInterval);
+                document.getElementById('audio-indicator').innerText = 'STABLE';
+                document.getElementById('audio-indicator').className = 'text-green-500';
+            } else {
+                nextNoteTime = audioCtx.currentTime;
+                musicScheduleInterval = setInterval(musicScheduler, 25);
+                document.getElementById('audio-indicator').innerText = 'AUDIO_ACTIVE';
+                document.getElementById('audio-indicator').className = 'text-cyan-400';
+            }
+            isPlayingMusic = !isPlayingMusic;
+            updateMusicUI();
+        }
+
+        function updateMusicUI() {
+            const btns = [document.getElementById('music-toggle-desktop'), document.getElementById('music-toggle-mobile')];
+            btns.forEach(btn => {
+                if (!btn) return;
+                const icon = btn.querySelector('i');
+                if (isPlayingMusic) {
+                    icon.classList.add('fa-spin', 'text-cyan-400', 'audio-pulse');
+                } else {
+                    icon.classList.remove('fa-spin', 'text-cyan-400', 'audio-pulse');
+                }
+            });
+        }
+
+        // --- API CONFIG ---
+        const apiKey = "";
+        const modelName = "gemini-2.5-flash-preview-09-2025";
+        const systemPrompt = "Anda adalah AI NEXUS OS, asisten futuristik untuk Kapten pesawat luar angkasa. Gunakan istilah sci-fi, tetap profesional, cerdas, dan responsif. Jawab dalam Bahasa Indonesia.";
+
+        // --- DATA & STATE ---
+        let currentView = 'dashboard';
+        let unlockedNodes = [1];
+        let completedNodes = [];
+        let timerSeconds = 25 * 60;
+        let initialTimerSeconds = 25 * 60;
+        let timerInterval = null;
+        let timerMode = 'focus';
+        let isTyping = false;
+        let chatMessages = [
+            { sender: 'NEXUS', text: 'Sistem Neural Link online. Bagaimana instruksi Anda, Kapten?', time: new Date().toLocaleTimeString() }
+        ];
+
+        // --- CORE ENGINE ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        function switchView(view) {
+            currentView = view;
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active-nav'));
+            const activeBtn = document.getElementById(`nav-${view}`);
+            if (activeBtn) activeBtn.classList.add('active-nav');
+            render();
+        }
+
+        // --- AI CHAT LOGIC ---
+        async function getGeminiResponse(query, retries = 5, delay = 1000) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: query }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error('API Error');
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "Gagal mendekripsi respons.";
+            } catch (error) {
+                if (retries > 0) {
+                    await new Promise(res => setTimeout(res, delay));
+                    return getGeminiResponse(query, retries - 1, delay * 2);
+                }
+                return "Koneksi terputus. Protokol komunikasi darurat gagal.";
+            }
+        }
+
+        async function handleChat(e) {
+            e.preventDefault();
+            if (isTyping) return;
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            chatMessages.push({ sender: 'USER', text, time: new Date().toLocaleTimeString() });
+            input.value = '';
+            isTyping = true;
+            render();
+
+            const aiText = await getGeminiResponse(text);
+            chatMessages.push({ sender: 'NEXUS', text: aiText, time: new Date().toLocaleTimeString() });
+            isTyping = false;
+            render();
+        }
+
+        // --- RENDERER ---
+        function render() {
+            const container = document.getElementById('content-area');
+            container.innerHTML = '';
+            const wrapper = document.createElement('div');
+            wrapper.className = 'fade-in h-full';
+
+            if (currentView === 'dashboard') {
+                wrapper.innerHTML = `
+                    <div class="space-y-6">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                            <div class="p-6 bg-gradient-to-br from-cyan-900/20 to-transparent border border-cyan-500/20 rounded-2xl relative overflow-hidden group">
+                                <i class="fas fa-terminal absolute top-4 right-4 text-6xl opacity-5 group-hover:opacity-20 transition-opacity"></i>
+                                <h3 class="text-cyan-400 mono text-sm mb-4 tracking-widest uppercase">Kernel Monitor</h3>
+                                <div class="space-y-3">
+                                    <div class="flex justify-between border-b border-white/5 pb-2">
+                                        <span class="text-xs text-slate-400">Sektor Diamankan</span>
+                                        <span class="text-lg font-bold text-white">${completedNodes.length} / 6</span>
+                                    </div>
+                                    <div class="flex justify-between border-b border-white/5 pb-2">
+                                        <span class="text-xs text-slate-400">Sinkronisasi Memori</span>
+                                        <span class="text-lg font-bold text-cyan-400">${completedNodes.length > 0 ? Math.round((completedNodes.length/6)*100) : 0}%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="p-6 bg-gradient-to-br from-purple-900/20 to-transparent border border-purple-500/20 rounded-2xl">
+                                <h3 class="text-purple-400 mono text-sm mb-4 tracking-widest uppercase">Neural Timer</h3>
+                                <div class="flex items-center gap-4">
+                                    <div class="text-3xl mono font-bold text-white">${formatTime(timerSeconds)}</div>
+                                    <button onclick="switchView('timer')" class="px-4 py-2 bg-purple-500/20 border border-purple-500/50 text-purple-300 rounded-lg text-xs font-bold hover:bg-purple-500/40">SINKRONISASI</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="p-5 bg-slate-900/40 border border-slate-700 rounded-xl flex items-center justify-between">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-satellite-dish text-cyan-400"></i>
+                                <span class="text-sm mono text-slate-300">Siap menjelajahi sektor baru?</span>
+                            </div>
+                            <button onclick="switchView('map')" class="text-cyan-400 text-xs font-bold hover:underline">MULAI SCAN</button>
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'chat') {
+                wrapper.className += ' flex flex-col h-full';
+                wrapper.innerHTML = `
+                    <div id="chat-box" class="flex-1 overflow-y-auto space-y-4 pr-2 custom-scroll">
+                        ${chatMessages.map(m => `
+                            <div class="flex ${m.sender === 'USER' ? 'justify-end' : 'justify-start'}">
+                                <div class="max-w-[85%] p-4 rounded-2xl mono text-sm ${m.sender === 'USER' ? 'bg-cyan-500/10 border border-cyan-500/30 text-cyan-100 shadow-[0_0_15_rgba(34,211,238,0.05)]' : 'bg-slate-800/50 border border-slate-700 text-slate-300'}">
+                                    <div class="text-[9px] opacity-40 mb-1 uppercase tracking-tighter font-bold">${m.sender} // ${m.time}</div>
+                                    <div class="leading-relaxed whitespace-pre-wrap">${m.text}</div>
+                                </div>
+                            </div>
+                        `).join('')}
+                        ${isTyping ? `
+                            <div class="flex justify-start">
+                                <div class="bg-slate-800/50 border border-slate-700 p-4 rounded-2xl text-xs mono text-cyan-400 typing-indicator">
+                                    Mendekripsi Sinyal
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                    <form onsubmit="handleChat(event)" class="mt-4 flex gap-2">
+                        <input id="chat-input" type="text" autocomplete="off" ${isTyping ? 'disabled' : ''} class="flex-1 bg-black/50 border border-slate-700 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-cyan-500 transition-all mono text-white disabled:opacity-50" placeholder="${isTyping ? 'Menunggu respons AI...' : 'Kirim perintah neural...'}">
+                        <button type="submit" ${isTyping ? 'disabled' : ''} class="bg-cyan-600 hover:bg-cyan-500 text-white p-3 rounded-xl shadow-[0_0_15px_rgba(34,211,238,0.3)] disabled:opacity-50 transition-all">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </form>
+                `;
+                setTimeout(() => {
+                    const box = document.getElementById('chat-box');
+                    if(box) box.scrollTop = box.scrollHeight;
+                }, 100);
+            } else if (currentView === 'timer') {
+                wrapper.className += ' flex flex-col items-center justify-center space-y-8';
+                wrapper.innerHTML = `
+                    <div class="relative group">
+                        <div class="absolute inset-0 bg-purple-500/20 blur-3xl rounded-full scale-150"></div>
+                        <div class="relative w-64 h-64 rounded-full border-4 border-purple-500/20 flex flex-col items-center justify-center bg-black/40 backdrop-blur-xl shadow-2xl">
+                            <div class="text-xs text-purple-400 mono mb-2 uppercase tracking-widest">${timerMode}</div>
+                            <div class="text-6xl mono font-black text-white tracking-tighter">${formatTime(timerSeconds)}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="w-full max-w-xs space-y-4">
+                        <div class="p-4 bg-slate-900/60 border border-slate-700 rounded-2xl">
+                            <label class="block text-[10px] mono text-slate-500 uppercase mb-2">Konfigurasi Durasi (Menit)</label>
+                            <div class="flex items-center gap-4">
+                                <input id="timer-input" type="number" value="${Math.floor(initialTimerSeconds / 60)}" min="1" max="180" 
+                                    ${timerInterval ? 'disabled' : ''}
+                                    class="w-full bg-black/50 border border-slate-700 rounded-lg px-4 py-2 mono text-white focus:outline-none focus:border-purple-500 transition-all disabled:opacity-50">
+                                <button onclick="setCustomTimer()" ${timerInterval ? 'disabled' : ''} class="px-4 py-2 bg-purple-500/20 text-purple-400 border border-purple-500/40 rounded-lg text-[10px] font-bold hover:bg-purple-500/40 disabled:opacity-30">APPLY</button>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4 justify-center">
+                            <button onclick="toggleTimer()" class="px-8 py-3 rounded-full mono font-bold text-sm flex-1 flex items-center justify-center gap-2 shadow-lg transition-all ${timerInterval ? 'bg-red-500/20 text-red-400 border border-red-500/40' : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'}">
+                                <i class="fas ${timerInterval ? 'fa-pause' : 'fa-play'}"></i> ${timerInterval ? 'HALT' : 'START'}
+                            </button>
+                            <button onclick="resetTimer()" class="p-3 bg-slate-800 text-slate-400 rounded-full border border-slate-700 hover:text-white transition-all">
+                                <i class="fas fa-rotate-left"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'map') {
+                wrapper.innerHTML = `
+                    <div class="h-full flex flex-col">
+                        <div class="flex-1 relative border border-cyan-500/10 rounded-2xl overflow-hidden bg-slate-950/50">
+                            <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_#0891b220_0%,_transparent_70%)]"></div>
+                            ${[1, 2, 3, 4, 5, 6].map(node => {
+                                const isUnlocked = unlockedNodes.includes(node);
+                                const isDone = completedNodes.includes(node);
+                                const positions = [{ t: 20, l: 25 }, { t: 35, l: 75 }, { t: 55, l: 45 }, { t: 75, l: 25 }, { t: 45, l: 80 }, { t: 15, l: 55 }];
+                                const pos = positions[node-1];
+                                return `
+                                    <button onclick="${isUnlocked ? `startNode(${node})` : ''}" style="top: ${pos.t}%; left: ${pos.l}%;" class="absolute -translate-x-1/2 -translate-y-1/2 p-4 rounded-xl border-2 transition-all duration-500 z-10 ${isDone ? 'node-completed' : isUnlocked ? 'node-unlocked' : 'bg-slate-900 border-slate-800 opacity-30 cursor-not-allowed'}">
+                                        <i class="fas ${isDone ? 'fa-circle-check text-green-400' : isUnlocked ? 'fa-unlock text-cyan-400' : 'fa-lock text-slate-600'} text-xl"></i>
+                                        <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[9px] mono text-cyan-200 font-bold whitespace-nowrap">SECTOR_${node}</span>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            } else if (currentView === 'game') {
+                wrapper.className += ' flex flex-col items-center justify-center';
+                wrapper.innerHTML = `
+                    <div class="mb-6 flex justify-between w-full max-w-xs mono text-cyan-400 text-[10px] font-bold">
+                        <button onclick="switchView('map')"><i class="fas fa-chevron-left"></i> KEMBALI</button>
+                        <span>SINKRONISASI NEURAL</span>
+                    </div>
+                    <div id="game-grid" class="grid grid-cols-4 gap-3"></div>
+                `;
+                initGame();
+            }
+            container.appendChild(wrapper);
+        }
+
+        // --- UTILS & CONTROLS ---
+        function formatTime(s) {
+            const m = Math.floor(s / 60);
+            const sec = s % 60;
+            return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+        }
+
+        function setCustomTimer() {
+            const input = document.getElementById('timer-input');
+            const val = parseInt(input.value);
+            if (val > 0 && val <= 180) {
+                initialTimerSeconds = val * 60;
+                timerSeconds = initialTimerSeconds;
+                render();
+            }
+        }
+
+        function toggleTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            } else {
+                timerInterval = setInterval(() => {
+                    if (timerSeconds > 0) {
+                        timerSeconds--;
+                        render();
+                    } else {
+                        clearInterval(timerInterval);
+                        timerInterval = null;
+                        chatMessages.push({ sender: 'NEXUS', text: 'NOTIFIKASI: Sesi fokus telah berakhir. Melakukan rekalibrasi sistem.', time: new Date().toLocaleTimeString() });
+                        render();
+                    }
+                }, 1000);
+            }
+            render();
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            timerSeconds = initialTimerSeconds;
+            render();
+        }
+
+        // --- GAME ENGINE ---
+        let activeNodeNum = 0;
+        let gameCards = [];
+        let flippedIndices = [];
+        let matchedIndices = [];
+
+        function startNode(node) {
+            activeNodeNum = node;
+            switchView('game');
+        }
+
+        function initGame() {
+            const icons = ['⚡', '☢️', '🧬', '🔭', '🛸', '🪐', '🤖', '👾'];
+            const pairsCount = Math.min(activeNodeNum + 2, 8);
+            const selectedIcons = icons.slice(0, pairsCount);
+            gameCards = [...selectedIcons, ...selectedIcons].sort(() => Math.random() - 0.5).map((icon, id) => ({ icon, id }));
+            flippedIndices = [];
+            matchedIndices = [];
+            
+            setTimeout(() => {
+                const grid = document.getElementById('game-grid');
+                if (!grid) return;
+                gameCards.forEach((card, index) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'w-16 h-16 md:w-20 md:h-20 bg-slate-800 border border-slate-700 rounded-xl flex items-center justify-center text-2xl transition-all hover:border-cyan-500/50';
+                    btn.innerHTML = '<i class="fas fa-bolt text-slate-700 text-sm"></i>';
+                    btn.onclick = () => handleFlip(index, btn);
+                    grid.appendChild(btn);
+                });
+            }, 50);
+        }
+
+        function handleFlip(index, el) {
+            if (flippedIndices.length === 2 || matchedIndices.includes(index) || flippedIndices.includes(index)) return;
+            el.innerHTML = gameCards[index].icon;
+            el.classList.add('bg-cyan-500/20', 'border-cyan-400');
+            flippedIndices.push(index);
+            if (flippedIndices.length === 2) {
+                const [i1, i2] = flippedIndices;
+                if (gameCards[i1].icon === gameCards[i2].icon) {
+                    matchedIndices.push(i1, i2);
+                    flippedIndices = [];
+                    if (matchedIndices.length === gameCards.length) {
+                        setTimeout(() => {
+                            if (!completedNodes.includes(activeNodeNum)) completedNodes.push(activeNodeNum);
+                            if (activeNodeNum < 6 && !unlockedNodes.includes(activeNodeNum + 1)) unlockedNodes.push(activeNodeNum + 1);
+                            switchView('map');
+                        }, 1000);
+                    }
+                } else {
+                    setTimeout(() => {
+                        const btns = document.getElementById('game-grid').children;
+                        [i1, i2].forEach(i => {
+                            btns[i].innerHTML = '<i class="fas fa-bolt text-slate-700 text-sm"></i>';
+                            btns[i].classList.remove('bg-cyan-500/20', 'border-cyan-400');
+                        });
+                        flippedIndices = [];
+                    }, 1000);
+                }
+            }
+        }
+
+        render();
+    </script>
+</body>
+</html>
